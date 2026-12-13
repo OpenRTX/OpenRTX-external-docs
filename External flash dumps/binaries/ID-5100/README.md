@@ -9,10 +9,25 @@ don't: data specific to one radio.
 
 | File | What | SHA-256 |
 |---|---|---|
-| `ID-5100A_SN05006342_eeprom-M24M02-0x3FB00-0x3FFFF.bin` | the top 1280 bytes of the main unit's EEPROM (IC301, M24M02, 256 KB): Icom's per-unit calibration and version strings | `1ee0fd24df5dece126c9204868b7ea326684e2be0a608b0cf03d8660b04a1060` |
+| `ID-5100A_SN05006342_eeprom-M24M02-full.bin` | the whole main-unit EEPROM (IC301, M24M02, 256 KB, 0x00000-0x3FFFF) | `f72ef1f2499d9716c3a15c923154b9445d758359050fc7bc40a016501002f313` |
 
-The rest of the EEPROM holds the owner's settings, memory channels, call history and Icom's
-repeater list, so it isn't published. 0x30000-0x3FAFF is blank (all `FF`) on this unit.
+Taken after an All Reset from the radio's menu. The reset changed only 11 bytes (VFO and
+operating state near 0x29B7A-0x2A2C1): memory channels, the D-STAR call history, DPRS text and
+the repeater list from before it are still stored, so they are either kept by All Reset or left
+behind as stale records the radio no longer shows. This hasn't been settled.
+
+| Range | Content (from the strings; field layouts not mapped) |
+|---|---|
+| 0x00000-0x0BFFF | memory channels, 49-byte records with 16-character names (names only in the first 4 KB here) |
+| 0x0C000-0x0CFFF | mostly blank, a few settings |
+| 0x0D000-0x1F3FF | repeater list (Icom's default list: Canada, Europe, US states) |
+| 0x20000-0x21FFF | sparse, not identified |
+| 0x22000-0x25FFF | call-sign lists (`CALLSIGN` placeholders, your/UR/RPT call signs) and the D-STAR call history |
+| 0x26000-0x28FFF | blank |
+| 0x29000-0x2AFFF | operating state, VFO, DPRS/APRS settings |
+| 0x2B000-0x2FFFF | blank |
+| 0x30000-0x3FAFF | blank (all `FF`) |
+| 0x3FB00-0x3FFFF | Icom's per-unit calibration (0x3FB80, 588 bytes) and config bytes; see below |
 
 ## Method
 
@@ -20,7 +35,7 @@ The main unit was running OpenRTX's ID-5100 port, flashed through Icom's own upd
 (the boot block is never written). Its [DATA]-port console streams memory with a CRC-32 per
 read:
 
-- EEPROM: `eedump`, read twice, both reads identical.
+- EEPROM: `eedump`, read twice, both reads identical. An earlier read, before the All Reset, differed only in the 11 bytes noted above.
 - RX610 program flash: `memdump rom`, read twice. Identical to the image that was flashed, and
   the boot block (0xFFFFC000-0xFFFFFFFF) is byte-identical to the one in Icom's E7 update
   file, so it isn't published.
