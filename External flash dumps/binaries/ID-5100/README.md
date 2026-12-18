@@ -45,6 +45,48 @@ read:
   Stock firmware never sets DFLRE, so it can't read the data flash. It is unused and not
   published.
 
+## DSP flash (IC401, EN25Q40, 512 KB)
+
+The C5517 DSP boots from its own SPI NOR, IC401 (service manual p.56). It was read on 2026-12-17
+and is not published here, because it holds nothing specific to this radio:
+
+| Range | Content |
+|---|---|
+| 0x00000-0x3FFFF | byte-identical to the DSP image in Icom's **Release E3** update file, DSP firmware **1.11 / 3.21** (SHA-256 `41ef109734f1cdd88d42f53efdf23a8552e8cfb84e4b032e9d5dab0c221d9586`) |
+| 0x40000-0x7FFFF | blank (all `FF`) |
+
+Whole-part SHA-256 of both reads: `f314107595141c733043baab60d60c3b1b17eecbd67fc09fbc57eb215e0fe19a`.
+
+To get the same bytes, download Release E3 from Icom America
+([ID-5100A/ID-5100E firmware, Release E3, May 22 2015](https://www.icomamerica.com/support/firmware_driver/2432/),
+`5100_firmup_release_e3.zip`); the DSP image is one of the four CPU images inside the updater.
+Releases E4 to E7 carry a different DSP image (E7's identifies itself as 1.14 / 3.53), yet this
+unit's DSP still held E3's.
+
+Layout, from the boot tables (TI SPRABP1A format, `0x09AA` signature):
+
+- 0x00000: Image A, the second-stage loader and update handler. Entry byte 0xF2BE, 9
+  register-config writes (EBSR pin mux, clock gating), 5 sections loaded to DARAM
+  0xE000-0xF3B9 plus the vector table at 0xFF00.
+- 0x10000: Image B, Icom's DV application with the AMBE+2 vocoder. Entry byte 0x1B2E8.
+- 0x3FFFC: `ICOM`. On a cold boot Image A chain-loads Image B only when this marker is present;
+  otherwise it waits for an update over the host link.
+
+### Method
+
+- Probes on the labelled pads just below J400, on the bottom-cover side (service manual p.43):
+  FCS, SPI RX (the flash's DO), SPI CLK and SPI TX (the flash's DI), plus GND. RESET was left
+  alone.
+- A Raspberry Pi Pico running pico-serprog (CS GP1, SCK GP2, MOSI GP3, MISO GP4), flashrom 1.8.0
+  at 1 MHz; the flash runs from the radio's own 3.3 V rail, so the Pico's 3V3 was not
+  connected. flashrom identifies the part as Eon EN25Q40.
+- The radio was powered, with the main unit holding the C5517 in reset (DSP_RESET low) so its
+  SPI pins were released.
+- Read twice; both reads identical.
+- **Lift the probes before releasing the DSP.** After writing a test image, the C5517 gave no
+  reply to the main's hello while the Pico was still on the SPI pads, and answered normally once
+  the probes were lifted.
+
 ## Calibration layout
 
 Icom's main firmware copies 588 bytes from EEPROM 0x3FB80 to RAM 0x290 at start-up. Offsets
